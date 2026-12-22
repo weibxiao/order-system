@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  labels: {app: notification-service, app.kubernetes.io/part-of: ordering-system}
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: notification-service}
+  template:
+    metadata:
+      labels: {app: notification-service, app.kubernetes.io/part-of: ordering-system}
+    spec:
+      terminationGracePeriodSeconds: 60   # > SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: wait-for-database
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z postgres 5432; do echo waiting for postgres; sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+      containers:
+        - name: notification-service
+          image: ordering/notification-service:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8085}
+          envFrom:
+            - configMapRef: {name: ordering-config}
+          env:
+            - {name: SERVER_PORT, value: "8085"}
+            - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres:5432/notification_db"}
+            - {name: SPRING_DATASOURCE_DRIVER_CLASS_NAME, value: "org.postgresql.Driver"}
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom: {secretKeyRef: {name: ordering-db-credentials, key: username}}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom: {secretKeyRef: {name: ordering-db-credentials, key: password}}
+            # "log" prints emails; use "smtp" plus SPRING_MAIL_HOST/PORT (and credentials from a Secret) for real delivery
+            - {name: NOTIFICATION_EMAIL_MODE, value: "log"}
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 768Mi}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 36        # up to 3 minutes to start
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec: {command: ["sh", "-c", "sleep 5"]}   # let endpoints propagate before SIGTERM handling
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notification-service
+  labels: {app: notification-service}
+spec:
+  selector: {app: notification-service}
+  ports:
+    - {name: http, port: 8085, targetPort: http}
+---
+# Topics have 3 partitions, so more than 3 replicas per consumer group would sit idle.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notification-service
+  labels: {app: notification-service}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: notification-service}
+  minReplicas: 2
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service
+  labels: {app: notification-service}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: notification-service}

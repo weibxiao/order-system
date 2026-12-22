@@ -1,0 +1,68 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    #url: ${DB_URL:jdbc:postgresql://localhost:5432/inventory_db}
+    #username: ${DB_USER:ordering}
+    #password: ${DB_PASSWORD:ordering}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/order_system?allowPublicKeyRetrieval=true&useSSL=false&&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update   # demo convenience; use Flyway/Liquibase migrations in production
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:31435}
+    consumer:
+      auto-offset-reset: earliest
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+
+outbox:
+  relay:
+    poll-interval-ms: 500
+    batch-size: 50
+    max-attempts: 10
+
+inventory:
+  kafka:
+    dlt-topic: inventory.commands.DLT
+    retry:
+      max-retries: 5
+      initial-interval-ms: 1000
+      multiplier: 2.0
+      max-interval-ms: 15000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers,retries,metrics
+  health:
+    circuitbreakers:
+      enabled: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      outboxKafka:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true

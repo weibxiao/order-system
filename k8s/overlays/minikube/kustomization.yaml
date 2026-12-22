@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ordering
+resources:
+  - ../../base/core
+  - ordering-config.yaml
+  - ../../base/apps
+patches:
+  - path: patches/order-service.yaml
+  - path: patches/inventory-service.yaml
+  - path: patches/payment-service.yaml
+  - path: patches/shipping-service.yaml
+  - path: patches/notification-service.yaml

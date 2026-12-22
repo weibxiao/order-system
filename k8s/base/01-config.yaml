@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ordering-config
+data:
+  KAFKA_BOOTSTRAP: "kafka:9092"
+  # Liveness/readiness probe endpoints (/actuator/health/liveness|readiness)
+  MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+  # Finish in-flight HTTP requests and Kafka batches before the pod exits
+  SERVER_SHUTDOWN: "graceful"
+  SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE: "30s"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+---
+# DEV DEFAULTS ONLY. In real clusters create this Secret out-of-band (External Secrets, Sealed Secrets, Vault...)
+# and delete it from this file.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ordering-db-credentials
+type: Opaque
+stringData:
+  username: ordering
+  password: change-me

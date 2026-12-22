@@ -1,0 +1,48 @@
+# Please edit the object below. Lines beginning with a '#' will be ignored,
+# and an empty file will abort the edit. If an error occurs while saving this file will be
+# reopened with the relevant failures.
+#
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"kafka.strimzi.io/v1","kind":"Kafka","metadata":{"annotations":{},"creationTimestamp":"2026-11-18T15:26:45Z","generation":1,"name":"my-cluster","namespace":"kafka","resourceVersion":"3286515","uid":"89a6a6f6-fb78-4068-a80f-48f95670bfba"},"spec":{"entityOperator":{"topicOperator":{},"userOperator":{}},"kafka":{"config":{"default.replication.factor":1,"min.insync.replicas":1,"offsets.topic.replication.factor":1,"transaction.state.log.min.isr":1,"transaction.state.log.replication.factor":1},"listeners":[{"name":"plain","port":9092,"tls":false,"type":"internal"},{"configuration":{"preferredNodePortAddressType":"InternalIP"},"name":"external","port":9094,"tls":false,"type":"nodeport"},{"name":"tls","port":9093,"tls":true,"type":"internal"}],"metadataVersion":"4.3-IV0","version":"4.3.2"}}}
+  creationTimestamp: "2026-11-18T15:26:45Z"
+  generation: 3
+  name: my-cluster
+  namespace: kafka
+  resourceVersion: "3300302"
+  uid: 89a6a6f6-fb78-4068-a80f-48f95670bfba
+spec:
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}
+  kafka:
+    config:
+      default.replication.factor: 1
+      min.insync.replicas: 1
+      offsets.topic.replication.factor: 1
+      transaction.state.log.min.isr: 1
+      transaction.state.log.replication.factor: 1
+    listeners:
+    - name: plain
+      port: 9092
+      tls: false
+      type: internal
+    - configuration:
+        brokers:
+        - advertisedHost: localhost
+          advertisedPort: 30965
+          broker: 0
+        preferredNodePortAddressType: InternalIP
+      name: external
+      port: 9094
+      tls: false
+      type: nodeport
+    - name: tls
+      port: 9093
+      tls: true
+      type: internal
+    metadataVersion: 4.3-IV0
+    version: 4.3.2           

@@ -1,0 +1,29 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-service
+spec:
+  replicas: 1
+  template:
+    spec:
+      initContainers:
+        - name: wait-for-database
+          command: ["sh", "-c", "until nc -z mysql.default.svc.cluster.local 3306; do echo waiting for mysql; sleep 2; done"]
+      containers:
+        - name: inventory-service
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql.default.svc.cluster.local:3306/order_system?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC"
+            - name: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+              value: "com.mysql.cj.jdbc.Driver"
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: inventory-service
+spec:
+  minReplicas: 1
+  maxReplicas: 1
